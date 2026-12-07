@@ -9,7 +9,6 @@ mod ui;
 
 use crate::midi::Midi;
 use crate::tombola::TombolaPlugin;
-use crate::ui::CursorBundle;
 use avian2d::prelude::*;
 use ball::{Ball, BallBundle};
 use bevy::camera::Hdr;
@@ -23,7 +22,7 @@ use settings::Settings;
 use size::Size;
 use std::cmp::PartialEq;
 use std::time::SystemTime;
-use ui::{BallSelector, BallSelectorBundle, Highlight, HighlightBundle};
+use ui::{BallSelector, Highlight, ball_highlight, ball_selector, cursor};
 
 #[derive(Resource, Default)]
 struct WorldMouse {
@@ -65,8 +64,8 @@ fn main() {
         .add_systems(
             Startup,
             (
-                setup_camera,
-                spawn_ball_selectors.after(setup_camera),
+                camera.spawn(),
+                spawn_ball_selectors.after(camera.spawn()),
                 spawn_cursor,
             ),
         )
@@ -99,17 +98,17 @@ fn main() {
         .run();
 }
 
-#[derive(Component)]
+#[derive(Component, Clone, Default)]
 struct MainCamera;
 
-fn setup_camera(mut commands: Commands) {
-    commands.spawn((
-        Camera2d,
-        Camera { ..default() },
-        Bloom::OLD_SCHOOL,
-        MainCamera,
-        Hdr,
-    ));
+fn camera() -> impl Scene {
+    bsn! {
+        MainCamera
+        Camera2d
+        Camera
+        Bloom::OLD_SCHOOL
+        Hdr
+    }
 }
 
 fn get_ball_selector_x(window: &Window) -> f32 {
@@ -117,54 +116,16 @@ fn get_ball_selector_x(window: &Window) -> f32 {
     window.width() / 2.0 - SPACING
 }
 
-fn spawn_ball_selectors(
-    mut commands: Commands,
-    mut meshes: ResMut<Assets<Mesh>>,
-    mut materials: ResMut<Assets<ColorMaterial>>,
-    window: Query<&Window, With<PrimaryWindow>>,
-) {
+fn spawn_ball_selectors(mut commands: Commands, window: Query<&Window, With<PrimaryWindow>>) {
     let x_pos = get_ball_selector_x(window.single().unwrap());
-
-    commands.spawn(HighlightBundle::new(
-        Vec2::new(x_pos, 100.0),
-        &mut meshes,
-        &mut materials,
-    ));
-
-    commands.spawn(BallSelectorBundle::new(
-        Size::Small,
-        Vec2::new(x_pos, 100.0),
-        &mut meshes,
-        &mut materials,
-    ));
-
-    commands.spawn(BallSelectorBundle::new(
-        Size::Medium,
-        Vec2::new(x_pos, 0.0),
-        &mut meshes,
-        &mut materials,
-    ));
-
-    commands.spawn(BallSelectorBundle::new(
-        Size::Large,
-        Vec2::new(x_pos, -100.0),
-        &mut meshes,
-        &mut materials,
-    ));
+    commands.spawn_scene(ball_highlight(Vec2::new(x_pos, 100.0)));
+    commands.spawn_scene(ball_selector(Size::Small, Vec2::new(x_pos, 100.0)));
+    commands.spawn_scene(ball_selector(Size::Medium, Vec2::new(x_pos, 0.0)));
+    commands.spawn_scene(ball_selector(Size::Large, Vec2::new(x_pos, -100.0)));
 }
 
-fn spawn_cursor(
-    mut commands: Commands,
-    mut meshes: ResMut<Assets<Mesh>>,
-    mut materials: ResMut<Assets<ColorMaterial>>,
-    selected_ball: Res<SelectedBall>,
-) {
-    commands.spawn(CursorBundle::new(
-        selected_ball.size,
-        Vec2::default(),
-        &mut meshes,
-        &mut materials,
-    ));
+fn spawn_cursor(mut commands: Commands, selected_ball: Res<SelectedBall>) {
+    commands.spawn_scene(cursor(selected_ball.size, Vec2::default()));
 }
 
 fn update_world_mouse(
@@ -262,8 +223,10 @@ fn update_cursor_size(
 ) {
     if let Ok((mut cursor, mut mesh, mut material)) = cursors.single_mut() {
         cursor.size = selected_ball.size;
-        *mesh = cursor.get_mesh(&mut meshes);
-        *material = cursor.get_material(&mut materials);
+        *mesh = Mesh2d(meshes.add(Circle::new(cursor.size.to_radius())));
+        *material = MeshMaterial2d(materials.add(ColorMaterial::from_color(
+            cursor.size.to_color().with_alpha(0.05),
+        )));
     }
 }
 

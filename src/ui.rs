@@ -3,68 +3,42 @@ use crate::size::Size;
 
 use crate::geometry::Shape;
 use crate::midi;
-use bevy::asset::Assets;
 use bevy::color::Color;
 use bevy::math::{Rect, Vec2};
 use bevy::prelude::*;
 use bevy_egui::{EguiContexts, egui};
 use strum::IntoEnumIterator;
 
-#[derive(Component)]
+#[derive(Component, Clone)]
 pub struct Cursor {
     pub size: Size,
 }
 
-impl Cursor {
-    pub fn get_mesh(&self, meshes: &mut ResMut<Assets<Mesh>>) -> Mesh2d {
-        Mesh2d(meshes.add(Circle::new(self.size.to_radius())))
-    }
-
-    pub fn get_material(
-        &self,
-        materials: &mut ResMut<Assets<ColorMaterial>>,
-    ) -> MeshMaterial2d<ColorMaterial> {
-        const CURSOR_OPACITY: f32 = 0.05;
-
-        MeshMaterial2d(materials.add(ColorMaterial::from_color(
-            self.size.to_color().with_alpha(CURSOR_OPACITY),
-        )))
+impl Default for Cursor {
+    fn default() -> Self {
+        Self { size: Size::Medium }
     }
 }
 
-#[derive(Bundle)]
-pub struct CursorBundle {
-    marker: Cursor,
-    transform: Transform,
-    mesh: Mesh2d,
-    material: MeshMaterial2d<ColorMaterial>,
-    visibility: Visibility,
-}
-
-impl CursorBundle {
-    pub fn new(
-        size: Size,
-        position: Vec2,
-        meshes: &mut ResMut<Assets<Mesh>>,
-        materials: &mut ResMut<Assets<ColorMaterial>>,
-    ) -> Self {
-        let cursor = Cursor { size };
-        let mesh = cursor.get_mesh(meshes);
-        let material = cursor.get_material(materials);
-
-        CursorBundle {
-            marker: cursor,
-            transform: Transform::from_xyz(position.x, position.y, 1.0),
-            mesh,
-            material,
-            visibility: Visibility::Hidden,
-        }
+pub fn cursor(size: Size, position: Vec2) -> impl Scene {
+    bsn! {
+        Cursor { size }
+        Transform::from_xyz(position.x, position.y, 1.0)
+        Mesh2d(asset_value(Circle::new(size.to_radius())))
+        MeshMaterial2d<ColorMaterial>(asset_value(size.to_color().with_alpha(0.05)))
+        Visibility::Hidden
     }
 }
 
-#[derive(Component)]
+#[derive(Component, Clone)]
 pub struct BallSelector {
     pub size: Size,
+}
+
+impl Default for BallSelector {
+    fn default() -> Self {
+        Self { size: Size::Medium }
+    }
 }
 
 impl BallSelector {
@@ -73,55 +47,24 @@ impl BallSelector {
     }
 }
 
-#[derive(Bundle)]
-pub struct BallSelectorBundle {
-    marker: BallSelector,
-    transform: Transform,
-    mesh: Mesh2d,
-    material: MeshMaterial2d<ColorMaterial>,
-}
-
-impl BallSelectorBundle {
-    pub fn new(
-        size: Size,
-        position: Vec2,
-        meshes: &mut ResMut<Assets<Mesh>>,
-        materials: &mut ResMut<Assets<ColorMaterial>>,
-    ) -> Self {
-        BallSelectorBundle {
-            marker: BallSelector { size },
-            transform: Transform::from_xyz(position.x, position.y, 1.0),
-            mesh: Mesh2d(meshes.add(Circle::new(size.to_radius()))),
-            material: MeshMaterial2d(materials.add(ColorMaterial::from_color(size.to_color()))),
-        }
+pub fn ball_selector(size: Size, position: Vec2) -> impl Scene {
+    bsn! {
+        BallSelector { size }
+        Transform::from_xyz(position.x, position.y, 1.0)
+        Mesh2d(asset_value(Circle::new(size.to_radius())))
+        MeshMaterial2d<ColorMaterial>(asset_value(size.to_color()))
     }
 }
 
-#[derive(Component)]
+#[derive(Component, Clone, Default)]
 pub struct Highlight;
 
-#[derive(Bundle)]
-pub struct HighlightBundle {
-    marker: Highlight,
-    transform: Transform,
-    mesh: Mesh2d,
-    material: MeshMaterial2d<ColorMaterial>,
-}
-
-impl HighlightBundle {
-    pub fn new(
-        position: Vec2,
-        meshes: &mut ResMut<Assets<Mesh>>,
-        materials: &mut ResMut<Assets<ColorMaterial>>,
-    ) -> Self {
-        HighlightBundle {
-            marker: Highlight,
-            transform: Transform::from_xyz(position.x, position.y, 0.0),
-            mesh: Mesh2d(meshes.add(Circle::new(BallSelector::hitbox_size()))),
-            material: MeshMaterial2d(
-                materials.add(ColorMaterial::from_color(Color::srgba(0.3, 0.3, 0.4, 0.2))),
-            ),
-        }
+pub fn ball_highlight(position: Vec2) -> impl Scene {
+    bsn! {
+        Highlight
+        Transform::from_xyz(position.x, position.y, 0.0)
+        Mesh2d(asset_value(Circle::new(BallSelector::hitbox_size())))
+        MeshMaterial2d<ColorMaterial>(asset_value(Color::srgba(0.3, 0.3, 0.4, 0.2)))
     }
 }
 
